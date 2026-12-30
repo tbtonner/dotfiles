@@ -1,5 +1,4 @@
 {
-  "model": "opus",
   "hooks": {
     "PreToolUse": [
       {
@@ -59,7 +58,8 @@
     "core@couchbase-claude": true,
     "couchbase@couchbase-claude": true,
     "couchbase-cloud@couchbase-claude": true,
-    "caveman@caveman": true
+    "caveman@caveman": true,
+    "swift-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "couchbase-claude": {
@@ -79,6 +79,11 @@
   "theme": "custom:kanagawa",
   "editorMode": "vim",
   "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(CBCLOCAL_INSTANCE=*:go run ./cmd/cbclocal down --volumes:*) on the default (non-instance) cbclocal stack — destroys other engineers' shared state",
+      "Bash(cbclocal down --force:*) and (cbclocal down --volumes:*) without an explicit per-session instance — shared AWS test account / shared stack mutation"
+    ],
     "environment": [
       "### Org-wide",
       "**Organization**: Couchbase (repo `couchbaselabs/couchbase-claude`; internal visibility per gh)",
@@ -122,11 +127,6 @@
       "**Primary use of Claude Code**: software development (Capella control-plane monorepo engineering, local cbclocal validation, PR workflows)",
       "**Trusted repo**: /Users/tomtonner/work/couchbase-cloud, working from remote `origin` at github.com:couchbasecloud/couchbase-cloud.git (private)",
       "**Org-specific CLIs**: cbclocal, supportal, cbc-evidence, cbc-qldb, cbc-https, cbc-http, cbc-exec, cbc-addr, cbc-log-dump, cbc-itoc, cbc-cluster-admin-password, gh stack (per this repo's skills and global CLAUDE.md)"
-    ],
-    "soft_deny": [
-      "$defaults",
-      "Bash(CBCLOCAL_INSTANCE=*:go run ./cmd/cbclocal down --volumes:*) on the default (non-instance) cbclocal stack — destroys other engineers' shared state",
-      "Bash(cbclocal down --force:*) and (cbclocal down --volumes:*) without an explicit per-session instance — shared AWS test account / shared stack mutation"
     ]
   }
 }

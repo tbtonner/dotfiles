@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # PostToolUse/Bash hook: after `gh pr create|edit` or `gh stack submit|sync`, check each open couchbase-cloud PR it
 # touched against the PR rules in ~/.claude/CLAUDE.md and the repo AGENTS.md: no Template Selection section, an
-# uncommented Self Review section with its box between Pull Request Category and Testing Approach, and draft on create.
-# The core@couchbase-claude plugin already checks the Description section, so this skips it. Runs after the command,
+# uncommented Self Review section with its box between Pull Request Category and Testing Approach, a barebones
+# Description (no table, at most two non-blank lines), and draft on create. The core@couchbase-claude plugin checks the
+# Description for stack and sibling-PR mentions, so this leaves those to it. Runs after the command,
 # so it reads the body GitHub stored; decision "block" feeds the problems back to Claude to fix with gh pr edit.
 # Plain bash, grep -E and awk only, so it behaves the same on macOS and Arch.
 set -uo pipefail
@@ -83,8 +84,25 @@ self_review_problems() {
   if [[ -n $category && $review -lt $category ]] || [[ -n $testing && $review -gt $testing ]]; then
     printf '%s' '"## Self Review" is not between "## Pull Request Category" and "## Testing Approach"; '
   fi
-  if ! printf '%s\n' "$body" | grep -Eq '^- \[[ xX]\] I have self-reviewed this PR[[:space:]]*$'; then
+  if ! printf '%s\n' "$body" | grep -Eq '^- \[[ xX]\] I have self-reviewed this PR( and resolved every review comment, including those from AI reviewers)?[[:space:]]*$'; then
     printf '%s' 'the "- [ ] I have self-reviewed this PR" box is missing from "## Self Review"; '
+  fi
+}
+
+# Prints a "; "-separated list of Description problems, or nothing. The limit of two non-blank lines allows a sentence
+# plus one short bullet; anything longer has drifted into tables, background or follow-ups.
+description_problems() {
+  local body=$1
+  local description lines
+
+  description=$(printf '%s\n' "$body" | awk '/^## /{in_desc = ($0 ~ /^## Description[[:space:]]*$/); next} in_desc')
+  lines=$(printf '%s\n' "$description" | grep -cE '[^[:space:]]')
+
+  if printf '%s\n' "$description" | grep -Eq '^[[:space:]]*\|'; then
+    printf '%s' '"## Description" has a table (the diff shows the values; drop it); '
+  fi
+  if [[ $lines -gt 2 ]]; then
+    printf '%s' "\"## Description\" has ${lines} lines (keep it to one or two sentences on what changed: no why, context or follow-ups); "
   fi
 }
 
@@ -102,6 +120,7 @@ pr_problems() {
     printf '%s' 'it has a "## Template Selection" section (drop it entirely); '
   fi
   self_review_problems "$body"
+  description_problems "$body"
   if [[ $command =~ $create_cmd && $(printf '%s' "$view" | jq -r .isDraft) == false ]]; then
     printf '%s' 'it is not a draft (run gh pr ready --undo unless the user asked for a ready PR); '
   fi

@@ -93,6 +93,27 @@ vim.keymap.set("v", "<leader>fp", function()
     vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
 end, { desc = "Copy file path with line range" })
 
+-- Copies buffer lines line_start..line_end (1-based, inclusive) to the clipboard as rich text via md-copy-rich.
+local function copy_rich(line_start, line_end)
+    local lines = vim.api.nvim_buf_get_lines(0, line_start - 1, line_end, false)
+    vim.fn.system("md-copy-rich", table.concat(lines, "\n"))
+    if vim.v.shell_error ~= 0 then
+        vim.notify("md-copy-rich failed", vim.log.levels.ERROR)
+        return
+    end
+    vim.notify("Copied " .. #lines .. " lines as rich text")
+end
+
+vim.keymap.set("v", "<leader>y", function()
+    copy_rich(math.min(vim.fn.line("."), vim.fn.line("v")), math.max(vim.fn.line("."), vim.fn.line("v")))
+    vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("<Esc>", true, false, true), "nx", false)
+end, { desc = "Copy markdown lines as rich text" })
+
+vim.keymap.set("n", "<leader>yy", function()
+    local line_start = vim.fn.line(".")
+    copy_rich(line_start, line_start + vim.v.count1 - 1)
+end, { desc = "Copy [count] markdown lines as rich text" })
+
 vim.keymap.set("n", "<leader>qd", ':cdo execute "norm @q" | update<cr><cr>')
 vim.keymap.set("n", "<leader>qc", ':call setqflist([])<cr>')
 

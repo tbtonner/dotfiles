@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: Take a change from working code to a reviewed draft PR. Commit in logical pieces, push a draft PR (stacked with `gh stack` when there are several), get an independent no-context review, apply the agreed findings, answer every Copilot comment, then do a code style pass and hand over for manual review and testing. Use when asked to make, open or raise a PR or a stack of PRs, or with `/ship-pr [ticket...]`.
+description: Take a change from working code to a reviewed draft PR. Commit in logical pieces, push a draft PR (stacked with `gh stack` when there are several), get an independent no-context review, apply the agreed findings, answer every AWS DevOps Agent comment, then do a code style pass and hand over for manual review and testing. Use when asked to make, open or raise a PR or a stack of PRs, or with `/ship-pr [ticket...]`.
 ---
 
 # ship-pr
@@ -21,9 +21,7 @@ PR description.
    - One PR: `gh pr create --draft`.
    - A stack: track it with `gh stack` (`gh stack add -Am "<TICKET> <summary>" <TICKET>_<snake_summary>` per layer
      from the top branch, then `gh stack submit`). Never hand-link PRs. Then set each PR's title, body and draft state.
-   - Fill the repo's PR template. Leave manual testing (cbclocal) unticked and say it is still to do.
-4. **couchbase-cloud only: request a Copilot review** (`gh pr edit <n> --add-reviewer @copilot`). Check it took with the
-   GraphQL `reviewRequests` field (login `copilot-pull-request-reviewer`); REST hides bot reviewers.
+   - Fill the repo's PR template. Leave manual testing (cbclocal) unticked; don't add a note about it.
 
 ## 2. Independent review
 
@@ -49,12 +47,14 @@ to carry it up; confirm with the user first, since `sync` force-pushes every bra
 
 Keep a list of each finding, the decision, and the commit or reason. It goes in the final report.
 
-## 4. Copilot review
+## 4. Bot review (AWS DevOps Agent, couchbase-cloud only)
 
-1. **Wait for it.** Check `gh api repos/<o>/<r>/pulls/<n>/reviews` for a review by `copilot-pull-request-reviewer`.
-   If it is not there, wait (Monitor with an until-loop, polling about every 60s, up to 15 minutes). If it still has
-   not come, say so and move on.
-2. **Handle every inline comment** (`gh api repos/<o>/<r>/pulls/<n>/comments`, those by the Copilot bot):
+Don't request a Copilot review: the repo no longer uses it, and a workflow removes the request.
+
+1. **Wait for it.** `aws-devops-agent-us-east-1[bot]` needs no request and reviews on its own, often 30 to 60 minutes
+   after the PR opens. Check `gh api repos/<o>/<r>/pulls/<n>/reviews` for its review, and wait up to 90 minutes with
+   Monitor and an until-loop, polling about every 60s. If it has still not reviewed by then, say so and move on.
+2. **Handle every inline comment** (`gh api repos/<o>/<r>/pulls/<n>/comments`, those by the bot):
    - Agree: fix it in a follow-up commit, push, then reply `Done in <short-sha>.`
    - Disagree or out of scope: reply with the reason in one or two sentences (why it does not apply, or which ticket
      will cover it).
@@ -69,5 +69,5 @@ Keep a list of each finding, the decision, and the commit or reason. It goes in 
    judgement rules (flat code, helpers over nesting, naming steps, assign once, comments only for the non-obvious,
    error wrapping, smallest change). Fix in a follow-up commit and push.
 2. **Stop.** Don't run manual or cbclocal testing; the user does a pass on the code first.
-3. **Report** per PR: link, commits, review findings with decision and commit/reason, Copilot comments with reply,
+3. **Report** per PR: link, commits, review findings with decision and commit/reason, DevOps Agent comments with reply,
    and what is left (manual testing, anything deferred).

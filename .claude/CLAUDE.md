@@ -13,6 +13,9 @@ Shared across all my machines (macOS and Arch Linux) via `~/dotfiles`, stowed to
 - My shell is fish. Any command you show me must use fish syntax (`set VAR value`, not `export VAR=value`). The Bash
   tool itself still runs bash; only the commands you show me need to be fish.
 - Prefer `fd` over `find` and `rg` over `grep`, both in tool calls and in commands you suggest.
+- `~/work/couchbase-cloud/.bin` (and `~/couchbase-cloud/.bin`) is on my `PATH` via `fish_add_path` in
+  `~/.config/fish/config.fish`, so call its tools by bare name (`cbc-db`, `cbc-qldb`, `cbc-qldb-row`, `cbc-addr`,
+  `cbc-evidence`), not `.bin/cbc-db`, both in tool calls and in commands you give me.
 
 ## Dotfiles
 
@@ -23,12 +26,16 @@ Shared across all my machines (macOS and Arch Linux) via `~/dotfiles`, stowed to
 - The dotfiles are managed with GNU stow (`cd ~/dotfiles; stow .`). New files go in `~/dotfiles` and get linked into
   place; never edit the linked copies under `~` as if they were separate files.
 
-## Couchbase Cloud prod data
+## Couchbase Cloud prod, stage and dev data
 
 - For prod control-plane data, query supportal (an XDCR copy of prod, so it can lag slightly) with the `supportal`
   fish function: `fish -c 'supportal "<SELECT ...>"'`. It wraps `cbc-qldb --url/--user/--password` with the
   exported `SUPPORTAL_*` variables and returns the full results array; never print or echo their values. For a single
-  row, call `.bin/cbc-qldb-row` with the same three flags. Queries run read-only and need the VPN.
+  row, call `cbc-qldb-row` with the same three flags. Queries run read-only and need the VPN.
+- For dev and stage, I start the port-forward myself (`cbc-db stage 8097`, `cbc-db dev 8098`), then you query with
+  the `stage-qldb` / `dev-qldb` fish functions, used like `supportal` (`fish -c 'stage-qldb "<SELECT ...>"'`). They
+  read exported `STAGE_DB_*` / `DEV_DB_*` variables; never print or echo their values. Plain `cbc-qldb` without
+  `--url` hits cbclocal on 8091, not the port-forward.
 - A query containing `.env` (e.g. `a.environment`) trips the secret-file hook. Write it to a scratchpad file and pass
   `(cat <file> | string collect)` instead.
 
@@ -57,8 +64,14 @@ Shared across all my machines (macOS and Arch Linux) via `~/dotfiles`, stowed to
 ## Couchbase Cloud commits and pull requests
 
 - If a git hook blocks a commit in couchbase-cloud, commit again with `--no-verify`.
+- Keep a PR's Description section barebones: one or two sentences on what the PR changes (e.g. "Masks the AWS Milan
+  (eu-south-1) m6g rates to m5 in the cbclocal billing seed."). No tables or value lists (the diff shows them, and
+  they go stale after review fixes), no why or background, no discussion context, no follow-ups or out-of-scope notes;
+  those belong in the ticket. Testing Details gets the same treatment: one line per check run, evidence aside.
 - Drop the "Template Selection" section from the PR template entirely when opening a couchbase-cloud PR. This
   overrides the couchbase-claude plugin's "keep every section, Template Selection included"; keep all the others.
+- Never request a Copilot review: the repo no longer uses it. The AWS DevOps Agent reviews every PR on its own, with no
+  request. This overrides the couchbase-claude plugin's "Request Copilot review".
 - Manage stacked PRs with local `gh stack` tracking, never by creating PRs by hand and linking them (`gh stack link`
   makes only the GitHub stack object, so `gh stack view` and `sync` can't see it). New stack: `gh stack init`,
   `gh stack add <branch>` per layer, `gh stack submit`. Stack that exists only on GitHub: `gh stack checkout
@@ -68,6 +81,14 @@ Shared across all my machines (macOS and Arch Linux) via `~/dotfiles`, stowed to
   `gh stack add -Am "AV-1234 Do the thing" AV-1234_brief_snake_summary` creates the branch on top, commits all changes
   and tracks it in one step; `gh stack submit` then pushes it and opens the PR with the right base. Always pass the
   branch name: without one it is generated from the commit message and breaks the `AV-1234_...` naming.
+
+## Couchbase Cloud feature flags in code
+
+- To gate code on a global flag, inject the v1 `featureflags.Manager` (`internal/featureflags/v1`) and call
+  `BoolVariation(ctx, name, false)`. Every binary's v1 manager is `ffshim.Shim` over the v2 service, and it returns the
+  default for a flag that doesn't exist yet, so don't take `ffv2.GlobalConsumer` and handle `ErrFeatureFlagNotFound`
+  yourself. Add the name to `internal/featureflags/v1/flags.go` and a default to
+  `internal/featureflags/v2/service/feature_flags.json`.
 
 ## Code style
 
@@ -85,6 +106,9 @@ Shared across all my machines (macOS and Arch Linux) via `~/dotfiles`, stowed to
   above it.
 - Test files are stricter: no doc comments on test functions or helpers, not even new ones. Comment only something odd
   that needs explaining.
+- Go tests: check results with testify `require`, not `assert`, so a test stops at the first failed check. Use
+  `assert` only inside goroutines, where `require`'s `t.FailNow` must not be called. Leave existing `assert` calls
+  in untouched tests as they are.
 - Match the comment style of the surrounding code first. If the neighbouring declarations in a block (consts, vars,
   fields, functions) carry no doc comments, don't add one to the new entry, even where the rule above would.
 - Wrap comments at 120 columns. Treat 120 as a soft limit for code: go over it when wrapping would hurt readability.
